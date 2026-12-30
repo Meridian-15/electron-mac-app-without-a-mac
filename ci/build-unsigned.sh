@@ -6,12 +6,12 @@ set -euo pipefail
 . "$(dirname "$0")/common.sh"
 
 product_name="$(pkg_meta productName)"
-out_dir="$(pkg_meta outputDir)"
+out_dir="$(resolved_output_dir)"
 
 rm -rf "$out_dir"
-CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder \
+CSC_IDENTITY_AUTO_DISCOVERY=false run_electron_builder \
   --mac dmg zip --arm64 --x64 --publish never \
-  -c.mac.identity=null
+  -c.mac.identity=null -c.mac.notarize=false
 
 arm_app="$(find_app_bundle "$out_dir/mac-arm64" "$product_name" || true)"
 x64_app="$(find_app_bundle "$out_dir/mac" "$product_name" || true)"
@@ -21,8 +21,8 @@ if [ -z "$arm_app" ] || [ -z "$x64_app" ]; then
 fi
 
 if command -v lipo >/dev/null 2>&1; then
-  arm_bin="$arm_app/Contents/MacOS/$product_name"
-  x64_bin="$x64_app/Contents/MacOS/$product_name"
+  arm_bin="$(app_executable "$arm_app" "$product_name")"
+  x64_bin="$(app_executable "$x64_app" "$product_name")"
   arm_archs="$(lipo -archs "$arm_bin")"
   x64_archs="$(lipo -archs "$x64_bin")"
   echo "Apple silicon binary architectures: $arm_archs"
@@ -37,10 +37,4 @@ if command -v lipo >/dev/null 2>&1; then
   esac
 fi
 
-for pattern in "*-arm64.dmg" "*-arm64.zip" "*-x64.dmg" "*-x64.zip"; do
-  match="$(find "$out_dir" -maxdepth 1 -type f -name "$pattern" | head -n 1 || true)"
-  if [ -z "$match" ] || [ ! -s "$match" ]; then
-    stop "Missing macOS build artifact" "Expected a non-empty file matching $out_dir/$pattern after electron-builder finished."
-  fi
-  echo "Built: $match ($(wc -c < "$match" | tr -d ' ') bytes)"
-done
+stage_mac_artifacts "$out_dir" "$CI_OUT_DIR"

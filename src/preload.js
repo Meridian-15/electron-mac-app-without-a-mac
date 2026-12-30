@@ -1,14 +1,7 @@
 'use strict';
 
-const { contextBridge } = require('electron');
-const pkg = require('../package.json');
+const { contextBridge, ipcRenderer } = require('electron');
 
-contextBridge.exposeInMainWorld('starterInfo', {
-  productName: (pkg.build && pkg.build.productName) || pkg.name,
-  version: pkg.version,
-  platform: process.platform,
-  arch: process.arch,
-  electron: process.versions.electron || 'unknown',
-  node: process.versions.node || 'unknown',
-  chrome: process.versions.chrome || 'unknown',
-});
+// Sandboxed preload scripts can only require('electron'), so app metadata comes from main via IPC.
+const info = ipcRenderer.sendSync('starter-info:get');
+contextBridge.exposeInMainWorld('starterInfo', info);

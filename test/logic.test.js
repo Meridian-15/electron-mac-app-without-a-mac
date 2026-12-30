@@ -3,11 +3,28 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
+  buildStarterInfo,
   formatRuntimeSummary,
   nextCount,
   parseSmokeOut,
   hasMultipleColors,
 } = require('../src/logic');
+
+test('buildStarterInfo merges package metadata with process versions', () => {
+  const info = buildStarterInfo(
+    { name: 'starter', version: '1.2.3', build: { productName: 'My App' } },
+    { platform: 'darwin', arch: 'arm64', versions: { electron: '45.8.3', node: '24.0.0', chrome: '140.0' } }
+  );
+  assert.deepEqual(info, {
+    productName: 'My App',
+    version: '1.2.3',
+    platform: 'darwin',
+    arch: 'arm64',
+    electron: '45.8.3',
+    node: '24.0.0',
+    chrome: '140.0',
+  });
+});
 
 test('formatRuntimeSummary formats app metadata cleanly', () => {
   const out = formatRuntimeSummary({

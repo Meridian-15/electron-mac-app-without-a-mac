@@ -25,6 +25,7 @@ concurrency:
 
 env:
   NODE_VERSION: '24'
+  APP_DIR: '.' # Change to e.g. apps/desktop in a monorepo
 
 jobs:
   # Runs on every push and PR with no Apple account: unit tests, unsigned arm64 + x64 .dmg/.zip,
@@ -41,7 +42,7 @@ jobs:
       - name: Install dependencies
         run: ci/install.sh
       - name: Run unit tests
-        run: npm test
+        run: ci/test.sh
       - name: Build unsigned arm64 and x64 macOS packages
         run: ci/build-unsigned.sh
       - name: Launch packed arm64 app and capture window screenshot
@@ -55,17 +56,13 @@ jobs:
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: macos-unsigned-arm64
-          path: |
-            dist/*-arm64.dmg
-            dist/*-arm64.zip
+          path: ci-out/arm64/*
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: macos-unsigned-x64
-          path: |
-            dist/*-x64.dmg
-            dist/*-x64.zip
+          path: ci-out/x64/*
           if-no-files-found: error
           retention-days: 14
       - if: ${{ always() }}
@@ -111,17 +108,13 @@ jobs:
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: macos-signed-arm64
-          path: |
-            dist/*-arm64.dmg
-            dist/*-arm64.zip
+          path: ci-out/arm64/*
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: macos-signed-x64
-          path: |
-            dist/*-x64.dmg
-            dist/*-x64.zip
+          path: ci-out/x64/*
           if-no-files-found: error
           retention-days: 14
       - if: ${{ always() }}

@@ -1,6 +1,6 @@
 # How do I build, sign and notarize my Electron app for macOS from Windows or Linux?
 
-Write your Electron app on Windows or Linux and let GitHub Actions' macOS runner package it with `electron-builder` for both Apple silicon (`arm64`) and Intel (`x64`), start the packed app to prove its window opens with `webContents.capturePage()`, and save unsigned `.dmg` and `.zip` files for free in a public repository with no Apple account. Add your Developer ID certificate and App Store Connect API secrets when you are ready to sign and notarize for Mac users outside the App Store.
+Use GitHub Actions' macOS runner with `electron-builder` to package your Electron app for Apple silicon (`arm64`) and Intel (`x64`), launch the packed app to prove its window opens with `webContents.capturePage()`, and download unsigned `.dmg` and `.zip` builds from Windows or Linux with no Apple account. Standard macOS runners are free in a public repository and billed per minute in a private one. When you are ready to distribute to Mac users outside the App Store, add your Developer ID certificate and App Store Connect API secrets to sign and notarize the `.app` inside.
 
 <!-- Pending the first green GitHub Actions run on macos-26. After the first green run, save window.png from the macos-window-screenshot artifact to docs/window.png, update the run link, and uncomment:
 <img src="docs/window.png" width="540" alt="This template's packed Electron app window on macOS, captured by webContents.capturePage() on GitHub Actions">
@@ -10,8 +10,8 @@ Captured from the packed arm64 app on GitHub Actions' `macos-26` runner in [its 
 
 ## The free way (three steps from Windows or Linux)
 
-1. **Create your repository from this template.** Click **Use this template** on GitHub, pick **Public** so GitHub's standard macOS runners are free, and clone it on Windows or Linux.
-2. **Edit and test locally on Windows or Linux.** Change `src/index.html`, `src/main.js`, or `src/logic.js`, run the unit tests, and preview the desktop window locally (requires Node.js 22.12 or newer for Electron 45.8.3):
+1. **Create your repository from this template.** Click **Use this template** on GitHub, choose **Public** so GitHub's standard macOS runners cost nothing, and clone it on Windows or Linux.
+2. **Edit and test locally.** Change `src/index.html`, `src/main.js`, or `src/logic.js`, run the tests, and open the window locally (Node.js 22.12 or newer for Electron 45.8.3):
 
 ```sh
 npm install
@@ -19,44 +19,51 @@ npm test
 npm start
 ```
 
-3. **Push to `main` and download the macOS artifacts.** Commit your changes and push. Open the **Actions** tab on GitHub and download `macos-window-screenshot` (`window.png`), `macos-unsigned-arm64` (`.dmg` and `.zip`), and `macos-unsigned-x64` (`.dmg` and `.zip`). No Apple account is required for any of those three artifacts.
+3. **Push to `main` and download the macOS artifacts.** Open the **Actions** tab on GitHub and download `macos-window-screenshot` (`window.png`), `macos-unsigned-arm64`, and `macos-unsigned-x64` (`.dmg` and `.zip` for each).
 
-### Adding this workflow to an existing Electron project
+### Using this in your own Electron app
 
-Copy `.github/workflows/mac.yml`, `build/entitlements.mac.plist`, `build/entitlements.mac.inherit.plist`, and `ci/` into your repository root. Confirm `package.json` includes `electron-builder` and a `build.mac` block with `hardenedRuntime: true` and your entitlements paths. On Windows, mark the shell scripts executable before committing:
+1. **Copy these files** into your repository root: `.github/workflows/mac.yml`, `build/entitlements.mac.plist`, `build/entitlements.mac.inherit.plist`, and `ci/`.
+2. **Set your app names** in `package.json` under `build` (or in `electron-builder.yml` / `electron-builder.json`):
+   - `appId`: a reverse-domain ID you own, such as `com.yourcompany.yourapp`
+   - `productName`: the name shown for `<productName>.app`
+   - `mac.hardenedRuntime: true`, `mac.entitlements`, and `mac.entitlementsInherit` pointing to the two `.plist` files above
+3. **Package manager:** `ci/install.sh` and `ci/test.sh` auto-detect `npm`, `pnpm`, `yarn`, and `bun` from your lockfile or `packageManager` field, and skip unit tests if your `package.json` has no `test` script.
+4. **Monorepo:** Set `APP_DIR` in `.github/workflows/mac.yml` (for example `APP_DIR: 'apps/desktop'`). Dependencies install at the workspace root when a root lockfile exists, and `electron-builder` runs inside `APP_DIR`.
+5. **Smoke-test hook:** Either copy the `ELECTRON_SMOKE_OUT` block from `src/main.js` into your main process so `ci/smoke-test.sh` can capture a screenshot and exit cleanly, or delete the `Launch packed arm64 app` and `macos-window-screenshot` steps from `.github/workflows/mac.yml` (otherwise CI will launch your app and time out).
+6. **On Windows, mark the scripts executable before committing:**
 
 ```sh
 git add --chmod=+x ci/*.sh
 ```
 
-The scripts read `name`, `version`, `build.productName`, and `build.directories.output` directly from `package.json`. If you keep `src/main.js`'s `ELECTRON_SMOKE_OUT` hook in your own app, `ci/smoke-test.sh` will launch your packed `.app` and save a screenshot on every push.
-
 ## What comes out
 
-Every push to `main` and every pull request runs `build` on GitHub's `macos-26` Apple silicon runner with no Apple account. Manual runs with **Sign** or **Notarize** checked and `v*` tags also run `secrets` and `ship`. Live macOS build, launch, and screenshot results are **pending the first green run** on GitHub Actions.
+Every push to `main` and every pull request runs `build` on `macos-26` with no Apple account. Pushing a `v*` tag or running the workflow manually with **Sign** or **Notarize** checked also runs `secrets` and `ship`.
 
-| Job | Runner | Needs Apple account? | Artifact | What it proves |
+| Job | Runner | Apple account? | Artifact | Status and what it proves |
 | --- | --- | --- | --- | --- |
-| `build` | `macos-26` | No | `macos-window-screenshot` (`window.png`) | Pending the first green run: packed `arm64` `.app` launches cleanly (exit code 0) and renders a non-blank window via Electron's own `webContents.capturePage()`. |
-| `build` | `macos-26` | No | `macos-unsigned-arm64` (`*-arm64.dmg`, `*-arm64.zip`) | Pending the first green run: `electron-builder` packaged an `arm64` binary (`lipo -archs` verified) into `.dmg` and `.zip`. |
-| `build` | `macos-26` | No | `macos-unsigned-x64` (`*-x64.dmg`, `*-x64.zip`) | Pending the first green run: `electron-builder` packaged an Intel `x86_64` binary (`lipo -archs` verified) into `.dmg` and `.zip`. |
-| `secrets` | `ubuntu-slim` | Checks secrets first | None | Fails in seconds with the exact missing secret names before booking a macOS runner. |
-| `ship` | `macos-26` | Yes (US$99/year) | `macos-signed-arm64`, `macos-signed-x64` | Developer ID signed and `notarytool` notarized `.dmg` and `.zip` for both architectures, verified with `codesign`, `stapler validate`, and `spctl`. |
+| `build` | `macos-26` | No | `macos-window-screenshot` (`window.png`) | Pending the first green run: packed `arm64` `.app` starts cleanly (exit code 0), populates UI through sandboxed IPC preload, and saves a non-blank `webContents.capturePage()` PNG. |
+| `build` | `macos-26` | No | `macos-unsigned-arm64`, `macos-unsigned-x64` | Pending the first green run: unsigned `.dmg` and `.zip` for both architectures (`lipo -archs` verified on both Mach-O binaries). |
+| `secrets` | `ubuntu-slim` | Checks secrets first | None | Checked offline: fails in seconds with exact missing secret names before booking a Mac runner. |
+| `ship` | `macos-26` | Yes (US$99/yr) | `macos-signed-arm64`, `macos-signed-x64` | **Not tried with a real Apple account:** signs, notarizes via `notarytool`, and staples the `.app` bundle inside each `.dmg` and `.zip`, verified with `codesign`, `xcrun stapler validate`, and `spctl`. (`dmg.sign` is `false`, so the `.dmg` wrapper itself is not separately signed or stapled; set `dmg.sign: true` and notarize the `.dmg` if you want that too.) |
 
-**How Tauri differs in one line:** Tauri uses macOS's built-in WebKit instead of bundling Chromium, builds with its own `tauri-apps/tauri-action` workflow (including `arm64` cross-builds on `macos-26-intel` via `rustup target add aarch64-apple-darwin`), and reads `APPLE_CERTIFICATE`, `APPLE_SIGNING_IDENTITY`, and `APPLE_API_KEY_PATH` rather than `CSC_LINK` and `APPLE_API_KEY` ([Tauri macOS signing](https://v2.tauri.app/distribute/sign/macos/)).
+**How Tauri differs in one line:** Tauri uses macOS's built-in WebKit instead of bundling Chromium, builds through `tauri-apps/tauri-action` (including `arm64` cross-builds on `macos-26-intel` via `rustup target add aarch64-apple-darwin`), and reads `APPLE_CERTIFICATE`, `APPLE_SIGNING_IDENTITY`, and `APPLE_API_KEY_PATH` instead of `CSC_LINK` and `APPLE_API_KEY` ([Tauri macOS signing](https://v2.tauri.app/distribute/sign/macos/)).
 
 ## Signing and notarizing from Windows or Linux (no Mac required)
 
-Unsigned macOS builds work for CI verification, but macOS Gatekeeper blocks downloaded unsigned apps with `"is damaged and can't be opened"` because modifying `Info.plist` without re-signing breaks the bundle seal.
+> **Not yet run with a real Apple account:** The `ship` job follows `electron-builder` 26.18.0's and Apple's `notarytool` contract and its secret/key scripts are checked offline, but live Developer ID signing and notarization have not been executed against Apple's servers from this template.
 
-- **For free, for testers:** Run `codesign --force --deep --sign - "Electron Mac Starter.app"` on a Mac (or sign and notarize directly from Windows or Linux with the open-source [rcodesign](https://gregoryszorc.com/docs/apple-codesign/stable/) tool). Ad-hoc signed apps still require testers to allow them once in **System Settings, Privacy & Security**.
-- **For everyone:** Join the [Apple Developer Program](https://developer.apple.com/programs/) (US$99 a year), change `build.appId` in `package.json` to a reverse-domain ID you own, and create the five secrets below from Windows or Linux.
+Unsigned builds work for CI, but macOS Gatekeeper blocks downloaded unsigned apps with `"is damaged and can't be opened"` because editing `Info.plist` without re-signing breaks the bundle seal.
 
-Run the OpenSSL commands in Git Bash (included with [Git for Windows](https://gitforwindows.org/)) or WSL on Windows, or in your shell on Linux. The `gh secret set` commands use the [GitHub CLI](https://cli.github.com/); otherwise paste each value under **Settings, Secrets and variables, Actions**.
+- **Free, for testers:** Run `codesign --force --deep --sign - "Electron Mac Starter.app"` on a Mac, or sign and notarize from Windows or Linux with open-source [rcodesign](https://gregoryszorc.com/docs/apple-codesign/stable/). Testers still have to allow an ad-hoc signed app once in **System Settings, Privacy & Security**.
+- **For public release:** Join the [Apple Developer Program](https://developer.apple.com/programs/) (US$99 a year), set your own `build.appId` in `package.json`, and create the five secrets below from Windows or Linux.
+
+Run the OpenSSL commands in Git Bash ([Git for Windows](https://gitforwindows.org/)), WSL, or Linux. Use the [GitHub CLI](https://cli.github.com/) below or paste each value under **Settings, Secrets and variables, Actions**.
 
 ### 1. Developer ID Application certificate (`CSC_LINK`, `CSC_KEY_PASSWORD`)
 
-Create a 2048-bit RSA private key and Certificate Signing Request (`MSYS_NO_PATHCONV=1` stops Git Bash on Windows from rewriting `-subj`):
+Create a 2048-bit RSA key and CSR (`MSYS_NO_PATHCONV=1` stops Git Bash from rewriting `-subj`):
 
 ```sh
 MSYS_NO_PATHCONV=1 openssl req -new -newkey rsa:2048 -nodes \
@@ -64,18 +71,16 @@ MSYS_NO_PATHCONV=1 openssl req -new -newkey rsa:2048 -nodes \
   -subj "/emailAddress=you@example.com/CN=Your Name/C=US"
 ```
 
-Upload `developer-id.csr` at [Apple Certificates](https://developer.apple.com/account/resources/certificates/add), choose **Developer ID Application** (only the Account Holder role can create this type; do not pick Apple Distribution, which is for the Mac App Store), and download `developerID_application.cer`.
+Upload `developer-id.csr` at [Apple Certificates](https://developer.apple.com/account/resources/certificates/add), pick **Developer ID Application** (Account Holder role only; not Apple Distribution, which is for the Mac App Store), and download `developerID_application.cer`.
 
-Convert the `.cer` file to PEM and export a `.p12`:
+Convert the `.cer` to PEM and export a `.p12` (keep `-legacy` on OpenSSL 3 so macOS `security import` accepts it; omit `-legacy` on OpenSSL 1.1; keep `developer-id.key` out of git):
 
 ```sh
 openssl x509 -inform der -in developerID_application.cer -out developer-id.pem
 openssl pkcs12 -export -legacy -inkey developer-id.key -in developer-id.pem -out developer-id.p12
 ```
 
-Keep `-legacy` on OpenSSL 3 so macOS `security import` can open the `.p12` (omit `-legacy` on OpenSSL 1.1). Keep `developer-id.key` out of git; Apple never stores a copy.
-
-Encode `developer-id.p12` to single-line base64 and save both secrets. In Git Bash or Linux:
+Base64-encode `developer-id.p12` to one line and save both secrets. In Git Bash or Linux:
 
 ```sh
 base64 < developer-id.p12 | tr -d '\r\n' | gh secret set CSC_LINK
@@ -89,9 +94,9 @@ Or in Windows PowerShell:
 gh secret set CSC_KEY_PASSWORD
 ```
 
-### 2. App Store Connect API key for notarization (`APPLE_API_KEY`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`)
+### 2. App Store Connect Team API key (`APPLE_API_KEY`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`)
 
-Create an API key under **Users and Access,** [Integrations, App Store Connect API](https://appstoreconnect.apple.com/access/integrations/api) with the **Developer** (or **App Manager**) role. Download `AuthKey_XXXXXXXXXX.p8` once and save the raw `.p8` text (or single-line base64; `ci/notarize-key.sh` accepts both):
+In [App Store Connect API](https://appstoreconnect.apple.com/access/integrations/api) under **Team Keys** (not Individual Keys, which have no Issuer ID), create a key with the **Developer** (or **App Manager**) role. Download `AuthKey_XXXXXXXXXX.p8` once and save the raw `.p8` text (or single-line base64; `ci/notarize-key.sh` accepts both):
 
 ```sh
 gh secret set APPLE_API_KEY < AuthKey_XXXXXXXXXX.p8
@@ -99,47 +104,41 @@ gh secret set APPLE_API_KEY_ID
 gh secret set APPLE_API_ISSUER
 ```
 
-Open **Actions, macOS, Run workflow**, check **Sign** (and **Notarize** for Apple notarization), or push a tag like `v0.1.0`. You do not need full Xcode for signing or notarization; Apple's `notarytool` and `stapler` ship with the Command Line Tools as well.
+Open **Actions, macOS, Run workflow**, tick **Sign** (and **Notarize**), or push a `v*` tag. Apple's `notarytool` and `stapler` ship with the Command Line Tools as well as Xcode ([Apple notarization workflow](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)).
 
 ## What goes wrong and why
 
-| What fails | Why it happens and how this template handles it | Reference |
+| What fails | Why and how this template handles it | Reference |
 | --- | --- | --- |
-| `Build for macOS is supported only on macOS` on Windows | `electron-builder` throws this error in `packager.ts` when `--mac` or `-mwl` runs on Windows, because macOS packaging, DMG creation (`hdiutil`), and Apple signing require macOS. Keep `pack:win`, `pack:linux`, and `pack:mac` as separate scripts in `package.json` and run `pack:mac` on GitHub's `macos-26` runner. | [electron-builder GitHub Actions docs](https://www.electron.build/docs/features/github-actions) |
-| Mac users see `"is damaged and can't be opened"` | Packaging edits `Info.plist` after copying Electron's binary, invalidating the bundle signature (`codesign --verify` reports `invalid Info.plist`). Sign with a Developer ID Application certificate and notarize with `ship`, or ad-hoc sign for testers. | [Electron code signing docs](https://www.electronjs.org/docs/latest/tutorial/code-signing) |
-| `security import` rejects `.p12` with wrong password on macOS | OpenSSL 3 defaults to AES-256-CBC encryption that macOS Keychain rejects. Export with `openssl pkcs12 -export -legacy` and strip newlines from `CSC_LINK`. | [GitHub Xcode signing docs](https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/sign-xcode-applications) |
-| `notarytool` fails when `APPLE_API_KEY` holds raw `.p8` text | `electron-builder` 26.18.0 passes `APPLE_API_KEY` straight to `@electron/notarize` 2.5.0, which passes it as `xcrun notarytool --key <path>`. `ci/notarize-key.sh` writes the secret to a `0600` temp `.p8` file before building and deletes it on exit. | [electron-builder notarization docs](https://www.electron.build/docs/notarization) |
-| Signed app crashes on launch under Hardened Runtime | V8 JIT compilation requires `com.apple.security.cs.allow-jit` under Hardened Runtime (`hardenedRuntime: true`). `build/entitlements.mac.plist` and `build/entitlements.mac.inherit.plist` include the three Hardened Runtime entitlements shipped in `electron-builder` 26.18.0's template. | [electron-builder macOS docs](https://www.electron.build/docs/mac) |
-| Native C++ or Rust Node addons fail on `x64` when built on `arm64` | Pure JavaScript Electron apps cross-package cleanly for both `arm64` and `x64` on `macos-26`. If you add native modules like `better-sqlite3` or `sharp`, split the workflow matrix onto `macos-26` (Apple silicon) and `macos-26-intel` (Intel) so each architecture compiles natively. | [GitHub macOS runner images](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md) |
-| Job sits on `"Waiting for a runner"` on Apple silicon | GitHub's free Apple silicon queue backs up during busy hours. In 24 hours up to December 28, 2026, we saw 129 of 1,992 public Apple silicon builds get no runner versus 1 of 367 on Intel. For pure JS apps, switching `runs-on` to `macos-26-intel` still builds both `arm64` and `x64`. | [GitHub `macos-26` Intel image](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-Readme.md) |
-| `Permission denied` on `ci/*.sh` after editing on Windows | Windows NTFS does not track POSIX executable bits. Stage new or edited scripts with `git add --chmod=+x ci/*.sh`. | Git index mode |
+| `Build for macOS is supported only on macOS` on Windows | `electron-builder` blocks `--mac` on Windows because DMG creation (`hdiutil`) and Apple signing need macOS. Keep `pack:win`, `pack:linux`, and `pack:mac` separate and run `pack:mac` on GitHub's Mac runner. | [electron-builder GitHub Actions (v26)](https://www.electron.build/v26/docs/features/github-actions) |
+| `"is damaged and can't be opened"` on macOS | Packaging edits `Info.plist`, invalidating Electron's original bundle seal (`codesign --verify` reports `invalid Info.plist`). Sign and notarize with `ship`, or ad-hoc sign for testers. | [Electron code signing](https://www.electronjs.org/docs/latest/tutorial/code-signing) |
+| `security import` rejects `.p12` password | OpenSSL 3 defaults to AES-256-CBC that macOS Keychain rejects. Export with `-legacy` and strip line breaks from `CSC_LINK`. | [GitHub Xcode signing docs](https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/sign-xcode-applications) |
+| `notarytool` fails when `APPLE_API_KEY` holds `.p8` text | `electron-builder` 26.18.0 passes `APPLE_API_KEY` to `@electron/notarize` 2.5.0 as `xcrun notarytool --key <path>`. `ci/notarize-key.sh` writes a `0600` temp `.p8` file before building and deletes it on exit. | [electron-builder notarization (v26)](https://www.electron.build/v26/docs/notarization) |
+| Signed app crashes under Hardened Runtime | V8 JIT needs `com.apple.security.cs.allow-jit` when `hardenedRuntime: true`. `build/entitlements.mac.plist` and `build/entitlements.mac.inherit.plist` match `electron-builder` 26.18.0's Hardened Runtime defaults. | [electron-builder macOS (v26)](https://www.electron.build/v26/docs/mac) |
+| Native C++ or Rust addons fail on `x64` | Pure JS apps cross-package cleanly for both `arm64` and `x64` on `macos-26`. With native addons (`better-sqlite3`, `sharp`), split the workflow onto `macos-26` and `macos-26-intel` so each compiles natively. | [GitHub `macos-26` arm64 image](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md) |
+| Job waits on `"Waiting for a runner"` | Free Apple silicon queues back up during peak hours (in 24 hours up to December 28, 2026, 129 of 1,992 public Apple silicon builds got no runner vs 1 of 367 on Intel). Pure JS apps can switch `runs-on` to `macos-26-intel` and still build both `arm64` and `x64`. | [GitHub `macos-26` Intel image](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-Readme.md) |
+| `Permission denied` on `ci/*.sh` from Windows | NTFS does not store POSIX execute bits. Stage scripts with `git add --chmod=+x ci/*.sh`. | Git index mode |
 
 ## What costs what
 
-- **GitHub Actions (this template):** Free on standard macOS runners (`macos-26`, `macos-26-intel`) and `ubuntu-slim` in **public repositories** ([GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)). In **private repositories**, standard macOS runners cost **US$0.062 per minute** (`ubuntu-slim` is US$0.002 per minute), rounded up to whole minutes ([runner pricing](https://docs.github.com/en/billing/reference/actions-runner-pricing)), using your monthly included compute allowance first (US$12 on Free, about 193 macOS minutes; US$18 on Pro or Team; US$300 on Enterprise Cloud).
-- **Signing and notarization for public distribution:** Requires the [Apple Developer Program](https://developer.apple.com/programs/) at **US$99 a year**. You do not need it for the unsigned `.dmg`/`.zip` builds or the `capturePage()` smoke test.
-- **Signing without a Mac at all:** If you already have an unsigned `.app` and only need to sign and notarize it, [rcodesign](https://gregoryszorc.com/docs/apple-codesign/stable/) is free and runs on Windows and Linux.
+- **GitHub Actions:** Free on `macos-26`, `macos-26-intel`, and `ubuntu-slim` in **public repositories** ([billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)). In **private repositories**, standard macOS runners cost **US$0.062 per minute** (`ubuntu-slim` is US$0.002/min), rounded up to whole minutes ([runner pricing](https://docs.github.com/en/billing/reference/actions-runner-pricing)), drawn from your monthly included allowance first (US$12 on Free, about 193 macOS minutes; US$18 on Pro or Team; US$300 on Enterprise Cloud).
+- **Apple Developer Program:** **US$99 a year** for Developer ID signing and notarization ([Apple](https://developer.apple.com/programs/)). Not needed for unsigned builds or the `capturePage()` smoke test.
 
-## When you need to click through your app on a real Mac
+## When GitHub's Macs are enough, and when to rent one
 
-A CI screenshot proves your window opened once, not that menu bars, native dialogs, drag-and-drop, auto-updates, or Gatekeeper prompts behave the way users expect. When you want to open and test your Electron app interactively from Windows or Linux, you can rent a whole Mac mini M6 in Calgary from [Roomier](https://roomier.dev) (12 cores, 16 GB of memory, 245 GB of disk with 130 GB free, macOS 27, with Xcode 27.3, the iPhone simulator, Homebrew, Node.js, and Git already on it, and no ID check).
+If GitHub's macOS build and window screenshot cover your checks, or somebody with a Mac can sanity-check your signed build for you, GitHub Actions is enough and you do not need a Mac of your own.
 
-From your project folder on Windows or Linux, run `npx -y roomier up` to copy your app over, build it, and open it on the Mac's desktop in your browser with nothing to install (add `--store` to bring the built Mac app back to your computer as a zip). You get a standard user by default (administrator rights are available if you say so when you order, at the same price, with less memory). It costs US$139 a month and you can leave on any day and [only pay for the days you had it](https://roomier.dev/mac/order?for=month), or US$59 a week or US$15 a day (day and week rentals end by themselves).
+When you need to click through your Electron app yourself on macOS (menus, native dialogs, drag-and-drop, Gatekeeper prompts, or debugging a startup crash), you can rent a 16 GB Mac mini M6 in Calgary from [Roomier](https://roomier.dev) with no ID check. Run `npx -y roomier up` in your project folder from Windows or Linux to open your Electron app on the Mac's desktop in your browser. It costs US$139 a month and you can leave on any day and [only pay for the days you had it](https://roomier.dev/mac/order?for=month), or US$59 a week or US$15 a day.
 
-## Pinned versions and what was checked
+## Pinned versions and verification
 
 Checked December 30, 2026:
 
-- **Electron `45.8.3`** ([GitHub release](https://github.com/electron/electron/releases/tag/v45.8.3), [code signing guide](https://www.electronjs.org/docs/latest/tutorial/code-signing))
-- **`electron-builder` `26.18.0`** ([GitHub](https://github.com/electron-userland/electron-builder), [macOS docs](https://www.electron.build/docs/mac); bundles `@electron/osx-sign` `1.3.3` and `@electron/notarize` `2.5.0`)
-- **GitHub runner `macos-26`** (macOS 26.7.3 Apple silicon, Node.js 24.24.0; [image README](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md))
-- **GitHub Actions:** `actions/checkout@v7.0.1`, `actions/setup-node@v7.2.0`, `actions/upload-artifact@v7.0.2`
-
-Verification status:
-
-- **Checked offline (`ci/selftest.sh`):** `bash -n` on all 9 scripts, `node --check` and `node --test` unit tests, `package.json` metadata resolution, macOS entitlements plist validation, `ci/secrets.sh` missing-secret checks and zero secret leakage, `ci/notarize-key.sh` raw and base64 `.p8` handling and cleanup, mocked `ci/smoke-test.sh` launch and `--disable-gpu` fallback, OpenSSL `-legacy` `.p12` export round-trip, and workflow permissions.
-- **Pending the first green GitHub Actions run:** live `npm install`, `electron-builder` packaging for `arm64` and `x64` `.dmg` and `.zip`, `lipo -archs` checks, and live launch + `webContents.capturePage()` screenshot (`ci-out/window.png`) on `macos-26`.
-- **Not tried:** real Developer ID signing and Apple `notarytool` notarization (`ship` job) require a paid Apple Developer Program account and have not been run against Apple's notarization service from this template.
+- **Electron `45.8.3`** ([release](https://github.com/electron/electron/releases/tag/v45.8.3)), **`electron-builder` `26.18.0`** ([repo](https://github.com/electron-userland/electron-builder), bundling `@electron/osx-sign` `1.3.3` and `@electron/notarize` `2.5.0`)
+- **Runner `macos-26`** (macOS 26.7.3 Apple silicon, Node.js 24.24.0) and Actions `checkout@v7.0.1`, `setup-node@v7.2.0`, `upload-artifact@v7.0.2`
+- **Checked offline (`ci/selftest.sh`):** shell syntax, JS syntax, sandbox-safe preload check, unit tests, `package.json` / `electron-builder.yml` / monorepo / package-manager detection, explicit and default artifact staging, entitlements plist validation, secret and `.p8` key handling, mocked sign-only env cleanup and smoke-test launch, OpenSSL `-legacy` `.p12` round-trip, and workflow permissions.
+- **Pending the first green GitHub Actions run:** live dependency install, `electron-builder` `arm64`/`x64` packaging, `lipo -archs`, and live `capturePage()` screenshot on `macos-26`.
+- **Not tried:** live Developer ID signing and `notarytool` notarization (`ship` job) with a real Apple Developer account.
 
 ---
 

@@ -10,6 +10,6 @@ mode="${1:-after}"
 rm -f "$NOTARIZE_KEY_FILE"
 
 if [ "$mode" = "before" ]; then
-  rm -rf ci-out
-  mkdir -p ci-out
+  rm -rf "$CI_OUT_DIR"
+  mkdir -p "$CI_OUT_DIR"
 fi

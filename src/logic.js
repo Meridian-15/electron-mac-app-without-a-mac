@@ -1,5 +1,19 @@
 'use strict';
 
+function buildStarterInfo(pkg, proc) {
+  const build = (pkg && pkg.build) || {};
+  const versions = (proc && proc.versions) || {};
+  return {
+    productName: build.productName || (pkg && pkg.name) || 'Electron App',
+    version: (pkg && pkg.version) || '0.0.0',
+    platform: (proc && proc.platform) || 'unknown',
+    arch: (proc && proc.arch) || 'unknown',
+    electron: versions.electron || 'unknown',
+    node: versions.node || 'unknown',
+    chrome: versions.chrome || 'unknown',
+  };
+}
+
 function formatRuntimeSummary(info) {
   const name = info.productName || info.appName || 'Electron App';
   const version = info.version || '0.0.0';
@@ -47,6 +61,7 @@ function hasMultipleColors(buffer) {
 }
 
 module.exports = {
+  buildStarterInfo,
   formatRuntimeSummary,
   nextCount,
   parseSmokeOut,

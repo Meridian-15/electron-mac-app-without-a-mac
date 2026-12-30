@@ -6,8 +6,8 @@ set -euo pipefail
 . "$(dirname "$0")/common.sh"
 
 product_name="$(pkg_meta productName)"
-out_dir="$(pkg_meta outputDir)"
-out_png="${CI_SMOKE_PNG:-ci-out/window.png}"
+out_dir="$(resolved_output_dir)"
+out_png="${CI_SMOKE_PNG:-$CI_OUT_DIR/window.png}"
 timeout_sec="${CI_SMOKE_TIMEOUT:-60}"
 
 app_bundle="${CI_APP_PATH:-$(find_app_bundle "$out_dir/mac-arm64" "$product_name" || true)}"
@@ -15,15 +15,7 @@ if [ -z "$app_bundle" ] || [ ! -d "$app_bundle" ]; then
   stop "Missing packed Apple silicon app" "Run ci/build-unsigned.sh before ci/smoke-test.sh (looked in $out_dir/mac-arm64)."
 fi
 
-exec_name="$product_name"
-if [ -f "$app_bundle/Contents/Info.plist" ] && command -v plutil >/dev/null 2>&1; then
-  plist_exec="$(plutil -extract CFBundleExecutable raw "$app_bundle/Contents/Info.plist" 2>/dev/null || true)"
-  if [ -n "$plist_exec" ]; then
-    exec_name="$plist_exec"
-  fi
-fi
-
-app_bin="$app_bundle/Contents/MacOS/$exec_name"
+app_bin="$(app_executable "$app_bundle" "$product_name")"
 if [ ! -x "$app_bin" ]; then
   stop "Packed app executable not found" "Expected executable at $app_bin."
 fi

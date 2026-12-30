@@ -8,7 +8,7 @@ set -euo pipefail
 
 mode="${1:-sign}"
 product_name="$(pkg_meta productName)"
-out_dir="$(pkg_meta outputDir)"
+out_dir="$(resolved_output_dir)"
 
 if [ -z "${CSC_LINK:-}" ] || [ -z "${CSC_KEY_PASSWORD:-}" ]; then
   stop "Missing signing secrets" "Set CSC_LINK and CSC_KEY_PASSWORD before running ci/build-signed.sh."
@@ -31,11 +31,12 @@ if [ "$mode" = "notarize" ]; then
   "$(dirname "$0")/notarize-key.sh" >/dev/null
   export APPLE_API_KEY="$NOTARIZE_KEY_FILE"
 else
+  unset APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID APPLE_KEYCHAIN APPLE_KEYCHAIN_PROFILE
   extra_args+=(-c.mac.notarize=false)
 fi
 
 rm -rf "$out_dir"
-npx electron-builder \
+run_electron_builder \
   --mac dmg zip --arm64 --x64 --publish never \
   "${extra_args[@]}"
 
@@ -55,10 +56,4 @@ for app_path in "$arm_app" "$x64_app"; do
   fi
 done
 
-for pattern in "*-arm64.dmg" "*-arm64.zip" "*-x64.dmg" "*-x64.zip"; do
-  match="$(find "$out_dir" -maxdepth 1 -type f -name "$pattern" | head -n 1 || true)"
-  if [ -z "$match" ] || [ ! -s "$match" ]; then
-    stop "Missing signed macOS artifact" "Expected a non-empty file matching $out_dir/$pattern."
-  fi
-  echo "Built signed artifact: $match ($(wc -c < "$match" | tr -d ' ') bytes)"
-done
+stage_mac_artifacts "$out_dir" "$CI_OUT_DIR"

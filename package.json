@@ -11,7 +11,7 @@
     "pack:win": "electron-builder --win --publish never",
     "pack:linux": "electron-builder --linux --publish never",
     "pack:mac": "electron-builder --mac dmg zip --arm64 --x64 --publish never",
-    "pack:mac:unsigned": "electron-builder --mac dmg zip --arm64 --x64 --publish never -c.mac.identity=null"
+    "pack:mac:unsigned": "electron-builder --mac dmg zip --arm64 --x64 --publish never -c.mac.identity=null -c.mac.notarize=false"
   },
   "devDependencies": {
     "electron": "45.8.3",
