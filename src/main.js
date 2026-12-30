@@ -20,7 +20,7 @@ function sleep(ms) {
 function createWindow() {
   const win = new BrowserWindow({
     width: 720,
-    height: 460,
+    height: 560,
     minWidth: 540,
     minHeight: 360,
     backgroundColor: '#0f172a',

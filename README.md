@@ -137,6 +137,7 @@ Checked December 30, 2026:
 - **Electron `45.8.3`** ([release](https://github.com/electron/electron/releases/tag/v45.8.3)), **`electron-builder` `26.18.0`** ([repo](https://github.com/electron-userland/electron-builder), bundling `@electron/osx-sign` `1.3.3` and `@electron/notarize` `2.5.0`)
 - **Runner `macos-26`** (macOS 26.7.3 Apple silicon, Node.js 24.24.0) and Actions `checkout@v7.0.1`, `setup-node@v7.2.0`, `upload-artifact@v7.0.2`
 - **Checked offline (`ci/selftest.sh`):** shell syntax, JS syntax, sandbox-safe preload check, unit tests, `package.json` / `electron-builder.yml` / monorepo / package-manager detection, explicit and default artifact staging, entitlements plist validation, secret and `.p8` key handling, mocked sign-only env cleanup and smoke-test launch, OpenSSL `-legacy` `.p12` round-trip, and workflow permissions.
+- **Run on a Mac mini M6 (macOS 27.3.1, standard user, December 30, 2026, outside GitHub Actions):** `npm install` 6 s, `ci/build-unsigned.sh` 47 s for both architectures, `ci/smoke-test.sh` 4 s with exit code 0 and a picture of the window.
 - **Pending the first green GitHub Actions run:** live dependency install, `electron-builder` `arm64`/`x64` packaging, `lipo -archs`, and live `capturePage()` screenshot on `macos-26`.
 - **Not tried:** live Developer ID signing and `notarytool` notarization (`ship` job) with a real Apple Developer account.
 
