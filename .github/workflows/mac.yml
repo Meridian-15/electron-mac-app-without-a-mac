@@ -1,0 +1,128 @@
+name: macOS
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*'] # a version tag signs and notarizes when Apple secrets are set
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      sign:
+        description: Sign with Developer ID Application (needs CSC_LINK and CSC_KEY_PASSWORD)
+        type: boolean
+        default: false
+      notarize:
+        description: Also notarize with Apple notarytool (needs App Store Connect API secrets)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NODE_VERSION: '24'
+
+jobs:
+  # Runs on every push and PR with no Apple account: unit tests, unsigned arm64 + x64 .dmg/.zip,
+  # and a live launch of the packed arm64 app that saves a capturePage() screenshot.
+  build:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: ci/clean.sh before
+      - name: Install dependencies
+        run: ci/install.sh
+      - name: Run unit tests
+        run: npm test
+      - name: Build unsigned arm64 and x64 macOS packages
+        run: ci/build-unsigned.sh
+      - name: Launch packed arm64 app and capture window screenshot
+        run: ci/smoke-test.sh
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: macos-window-screenshot
+          path: ci-out/window.png
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: macos-unsigned-arm64
+          path: |
+            dist/*-arm64.dmg
+            dist/*-arm64.zip
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: macos-unsigned-x64
+          path: |
+            dist/*-x64.dmg
+            dist/*-x64.zip
+          if-no-files-found: error
+          retention-days: 14
+      - if: ${{ always() }}
+        run: ci/clean.sh after
+
+  # Fails in seconds on Linux if any Apple secret is missing before booking a Mac.
+  secrets:
+    if: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && (inputs.sign || inputs.notarize)) }}
+    runs-on: ubuntu-slim
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: ci/secrets.sh ${{ (inputs.notarize || github.ref_type == 'tag') && 'notarize' || '' }}
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+
+  # Signs with Developer ID Application and notarizes with Apple notarytool for both arm64 and x64.
+  ship:
+    needs: [build, secrets]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.secrets.result == 'success' }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: ci/clean.sh before
+      - name: Install dependencies
+        run: ci/install.sh
+      - name: Build signed and notarized arm64 and x64 macOS packages
+        run: ci/build-signed.sh ${{ (inputs.notarize || github.ref_type == 'tag') && 'notarize' || 'sign' }}
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: macos-signed-arm64
+          path: |
+            dist/*-arm64.dmg
+            dist/*-arm64.zip
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: macos-signed-x64
+          path: |
+            dist/*-x64.dmg
+            dist/*-x64.zip
+          if-no-files-found: error
+          retention-days: 14
+      - if: ${{ always() }}
+        run: ci/clean.sh after

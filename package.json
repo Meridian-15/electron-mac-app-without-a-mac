@@ -1,0 +1,59 @@
+{
+  "name": "electron-mac-starter",
+  "version": "0.1.0",
+  "description": "Minimal Electron app with a GitHub Actions workflow to build, smoke-test, sign, and notarize for macOS from Windows or Linux.",
+  "main": "src/main.js",
+  "author": "Meridian 15 Ltd. <hello@roomier.dev>",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/logic.test.js",
+    "pack:win": "electron-builder --win --publish never",
+    "pack:linux": "electron-builder --linux --publish never",
+    "pack:mac": "electron-builder --mac dmg zip --arm64 --x64 --publish never",
+    "pack:mac:unsigned": "electron-builder --mac dmg zip --arm64 --x64 --publish never -c.mac.identity=null"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.example.electronmacstarter",
+    "productName": "Electron Mac Starter",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "artifactName": "${name}-${version}-${arch}.${ext}",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.inherit.plist",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ]
+    },
+    "dmg": {
+      "sign": false
+    }
+  }
+}
