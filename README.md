@@ -2,11 +2,9 @@
 
 Use GitHub Actions' macOS runner with `electron-builder` to package your Electron app for Apple silicon (`arm64`) and Intel (`x64`), launch the packed app to prove its window opens with `webContents.capturePage()`, and download unsigned `.dmg` and `.zip` builds from Windows or Linux with no Apple account. Standard macOS runners are free in a public repository and billed per minute in a private one. When you are ready to distribute to Mac users outside the App Store, add your Developer ID certificate and App Store Connect API secrets to sign and notarize the `.app` inside.
 
-<!-- Pending the first green GitHub Actions run on macos-26. After the first green run, save window.png from the macos-window-screenshot artifact to docs/window.png, update the run link, and uncomment:
 <img src="docs/window.png" width="540" alt="This template's packed Electron app window on macOS, captured by webContents.capturePage() on GitHub Actions">
 
-Captured from the packed arm64 app on GitHub Actions' `macos-26` runner in [its first green run](https://github.com/Meridian-15/electron-mac-app-without-a-mac/actions).
--->
+Captured from the packed arm64 app on GitHub's `macos-26` runner in [its first green run](https://github.com/Meridian-15/electron-mac-app-without-a-mac/actions/runs/52651178724), which took 2 min 38 s for both architectures.
 
 ## The free way (three steps from Windows or Linux)
 
@@ -43,8 +41,8 @@ Every push to `main` and every pull request runs `build` on `macos-26` with no A
 
 | Job | Runner | Apple account? | Artifact | Status and what it proves |
 | --- | --- | --- | --- | --- |
-| `build` | `macos-26` | No | `macos-window-screenshot` (`window.png`) | Pending the first green run: packed `arm64` `.app` starts cleanly (exit code 0), populates UI through sandboxed IPC preload, and saves a non-blank `webContents.capturePage()` PNG. |
-| `build` | `macos-26` | No | `macos-unsigned-arm64`, `macos-unsigned-x64` | Pending the first green run: unsigned `.dmg` and `.zip` for both architectures (`lipo -archs` verified on both Mach-O binaries). |
+| `build` | `macos-26` | No | `macos-window-screenshot` (`window.png`) | Packed `arm64` `.app` starts cleanly (exit code 0), populates UI through sandboxed IPC preload, and saves a non-blank `webContents.capturePage()` PNG. |
+| `build` | `macos-26` | No | `macos-unsigned-arm64`, `macos-unsigned-x64` | Unsigned `.dmg` and `.zip` for both architectures (`lipo -archs` verified on both Mach-O binaries). |
 | `secrets` | `ubuntu-slim` | Checks secrets first | None | Checked offline: fails in seconds with exact missing secret names before booking a Mac runner. |
 | `ship` | `macos-26` | Yes (US$99/yr) | `macos-signed-arm64`, `macos-signed-x64` | **Not tried with a real Apple account:** signs, notarizes via `notarytool`, and staples the `.app` bundle inside each `.dmg` and `.zip`, verified with `codesign`, `xcrun stapler validate`, and `spctl`. (`dmg.sign` is `false`, so the `.dmg` wrapper itself is not separately signed or stapled; set `dmg.sign: true` and notarize the `.dmg` if you want that too.) |
 
@@ -138,7 +136,7 @@ Checked December 30, 2026:
 - **Runner `macos-26`** (macOS 26.7.3 Apple silicon, Node.js 24.24.0) and Actions `checkout@v7.0.1`, `setup-node@v7.2.0`, `upload-artifact@v7.0.2`
 - **Checked offline (`ci/selftest.sh`):** shell syntax, JS syntax, sandbox-safe preload check, unit tests, `package.json` / `electron-builder.yml` / monorepo / package-manager detection, explicit and default artifact staging, entitlements plist validation, secret and `.p8` key handling, mocked sign-only env cleanup and smoke-test launch, OpenSSL `-legacy` `.p12` round-trip, and workflow permissions.
 - **Run on a Mac mini M6 (macOS 27.3.1, standard user, December 30, 2026, outside GitHub Actions):** `npm install` 6 s, `ci/build-unsigned.sh` 47 s for both architectures, `ci/smoke-test.sh` 4 s with exit code 0 and a picture of the window.
-- **Pending the first green GitHub Actions run:** live dependency install, `electron-builder` `arm64`/`x64` packaging, `lipo -archs`, and live `capturePage()` screenshot on `macos-26`.
+- **Passed on GitHub Actions on December 30, 2026 ([run](https://github.com/Meridian-15/electron-mac-app-without-a-mac/actions/runs/52651178724)):** live dependency install, `electron-builder` `arm64`/`x64` packaging, `lipo -archs`, and live `capturePage()` screenshot on `macos-26`.
 - **Not tried:** live Developer ID signing and `notarytool` notarization (`ship` job) with a real Apple Developer account.
 
 ---
