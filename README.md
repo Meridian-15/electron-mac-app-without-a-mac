@@ -6,6 +6,8 @@ Use GitHub Actions' macOS runner with `electron-builder` to package your Electro
 
 Captured from the packed arm64 app on GitHub's `macos-26` runner in [its first green run](https://github.com/Meridian-15/electron-mac-app-without-a-mac/actions/runs/52651178724), which took 2 min 38 s for both architectures.
 
+We're [Roomier](https://roomier.dev), and we rent out Macs. If you need to click through your app on macOS yourself, you can open the desktop of a rented Mac mini M6 in your browser. Xcode 27.3 and the iPhone simulator are on it, and nobody asks for your ID. It's [US$15 a day](https://roomier.dev/mac/order?for=day&from=github), US$59 a week or US$139 a month. [What it's good for](#when-githubs-macs-are-enough-and-when-to-rent-one)
+
 ## The free way (three steps from Windows or Linux)
 
 1. **Create your repository from this template.** Click **Use this template** on GitHub, choose **Public** so GitHub's standard macOS runners cost nothing, and clone it on Windows or Linux.
