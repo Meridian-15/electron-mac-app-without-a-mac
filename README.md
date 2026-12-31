@@ -126,7 +126,7 @@ Open **Actions, macOS, Run workflow**, tick **Sign** (and **Notarize**), or push
 
 If GitHub's macOS build and window screenshot cover your checks, or somebody with a Mac can sanity-check your signed build for you, GitHub Actions is enough and you do not need a Mac of your own.
 
-When you need to click through your Electron app yourself on macOS (menus, native dialogs, drag-and-drop, Gatekeeper prompts, or debugging a startup crash), you can rent a 16 GB Mac mini M6 in Calgary from [Roomier](https://roomier.dev) with no ID check. Run `npx -y roomier up` in your project folder from Windows or Linux to open your Electron app on the Mac's desktop in your browser. It costs US$139 a month and you can leave on any day and [only pay for the days you had it](https://roomier.dev/mac/order?for=month), or US$59 a week or US$15 a day.
+When you need to click through your Electron app yourself on macOS (menus, native dialogs, drag-and-drop, Gatekeeper prompts, or debugging a startup crash), you can rent a 16 GB Mac mini M6 in Calgary from [Roomier](https://roomier.dev) with no ID check. Run `npx -y roomier up` in your project folder from Windows or Linux to open your Electron app on the Mac's desktop in your browser. It costs US$139 a month and you can leave on any day and [only pay for the days you had it](https://roomier.dev/mac/order?for=month&from=github), or US$59 a week or [US$15 a day](https://roomier.dev/mac/order?for=day&from=github).
 
 ## Pinned versions and verification
 
